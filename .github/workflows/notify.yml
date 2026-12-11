@@ -19,6 +19,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           EVENT: ${{ github.event_name }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FB_API_KEY: ${{ secrets.FB_API_KEY }}
+          FB_EMAIL: ${{ secrets.FB_EMAIL }}
+          FB_PASSWORD: ${{ secrets.FB_PASSWORD }}
         run: |
           python3 - <<'PY'
           import os, json, time, datetime as d
@@ -38,6 +41,31 @@ jobs:
           APP = os.environ.get("APP_URL", "https://serbaniulian-cmd.github.io/Mini_CRM/")
           now_ms = int(time.time() * 1000)
 
+          TOK = [None]
+
+          def login():
+              k = os.environ.get("FB_API_KEY", "").strip()
+              em = os.environ.get("FB_EMAIL", "").strip()
+              pw = os.environ.get("FB_PASSWORD", "")
+              if not (k and em and pw):
+                  print("autentificare Firebase: nu e configurata (merge ca inainte)")
+                  return
+              try:
+                  r = u.urlopen(u.Request("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + k,
+                                          json.dumps({"email": em, "password": pw, "returnSecureToken": True}).encode("utf-8"),
+                                          {"Content-Type": "application/json"}), timeout=25)
+                  TOK[0] = json.load(r)["idToken"]
+                  print("autentificare Firebase: ok")
+              except Exception as e:
+                  print("autentificare Firebase ESUATA:", e)
+
+          def au(url):
+              if not TOK[0]:
+                  return url
+              return url + ("&" if "?" in url else "?") + "auth=" + TOK[0]
+
+          login()
+
           def get(url, timeout=25):
               return u.urlopen(u.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=timeout).read()
 
@@ -49,7 +77,7 @@ jobs:
 
           def put(path, obj):
               try:
-                  u.urlopen(u.Request(DB + path, json.dumps(obj).encode("utf-8"), {"Content-Type": "application/json"}, method="PUT"))
+                  u.urlopen(u.Request(au(DB + path), json.dumps(obj).encode("utf-8"), {"Content-Type": "application/json"}, method="PUT"))
               except Exception as e:
                   print("eroare salvare", path, e)
 
@@ -80,7 +108,7 @@ jobs:
               first = str(p["name"]).split()[0]
               return "https://wa.me/" + dg + "?text=" + up.quote(f"La mulți ani, {first}! 🎉 Îți doresc multă sănătate și o zi minunată!")
 
-          j = json.loads(get(DB + "/crm.json")) or {}
+          j = json.loads(get(au(DB + "/crm.json"))) or {}
           acks = j.get("acks") or {}
           import unicodedata
           subs = [(k, v) for k, v in (j.get("push") or {}).items() if isinstance(v, dict) and v.get("endpoint")]
@@ -129,7 +157,7 @@ jobs:
                       if code in (404, 410):
                           dead.add(k)
                           try:
-                              u.urlopen(u.Request(f"{DB}/crm/push/{k}.json", method="DELETE"))
+                              u.urlopen(u.Request(au(f"{DB}/crm/push/{k}.json"), method="DELETE"))
                           except Exception:
                               pass
                   except Exception as e:
