@@ -26,6 +26,7 @@ jobs:
           python3 - <<'PY'
           import os, json, time, datetime as d
           import urllib.request as u
+          import urllib.error
           import urllib.parse as up
           import xml.etree.ElementTree as ET
           from zoneinfo import ZoneInfo
@@ -56,6 +57,13 @@ jobs:
                                           {"Content-Type": "application/json"}), timeout=25)
                   TOK[0] = json.load(r)["idToken"]
                   print("autentificare Firebase: ok")
+              except urllib.error.HTTPError as e:
+                  try:
+                      msg = json.loads(e.read().decode("utf-8")).get("error", {}).get("message", "")
+                  except Exception:
+                      msg = ""
+                  print("autentificare Firebase ESUATA:", e.code, msg)
+                  print("  email folosit:", em, "| cheie incepe cu:", k[:6], "| lungime parola:", len(pw))
               except Exception as e:
                   print("autentificare Firebase ESUATA:", e)
 
