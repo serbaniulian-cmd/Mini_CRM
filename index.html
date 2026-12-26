@@ -443,7 +443,7 @@ const IC = {
 };
 async function load() {
   try { const l = JSON.parse(localStorage.crm || "null"); if (l) D = {people: l.people || [], rem: l.rem || [], ann: l.ann || [], news: l.news}; } catch (e) {}
-  if (DB_URL) {
+  if (DB_URL && (!localStorage.crmDirty || await flush())) {
     try {
       const j = await (await fetch(DB_URL + "/crm.json")).json();
       DG = j && j.digest || null; BR = j && j.brief || null;
@@ -456,11 +456,21 @@ async function load() {
   pushSync(); handleHash(location.hash);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 }
+/* modificările făcute fără internet se trimit când revine conexiunea */
+async function flush() {
+  if (!DB_URL) return false;
+  try {
+    const body = JSON.stringify(D), r = await fetch(DB_URL + "/crm.json", {method: "PATCH", body});
+    if (r.ok && body === JSON.stringify(D)) { delete localStorage.crmDirty; return true; }
+  } catch (e) {}
+  return false;
+}
+window.addEventListener("online", () => load());
 async function save() {
   norm();
-  try { localStorage.crm = JSON.stringify(D); } catch (e) {}
+  try { localStorage.crm = JSON.stringify(D); localStorage.crmDirty = "1"; } catch (e) {}
   render();
-  if (DB_URL) { try { await fetch(DB_URL + "/crm.json", {method: "PATCH", body: JSON.stringify(D)}); } catch (e) {} }
+  await flush();
 }
 function nextBday(b) {
   const [y, m, d] = b.split("-").map(Number), n = new Date();
