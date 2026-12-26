@@ -447,6 +447,7 @@ async function load() {
     try {
       const j = await (await fetch(DB_URL + "/crm.json")).json();
       DG = j && j.digest || null; BR = j && j.brief || null;
+      if (j && !j.error) try { localStorage.crmDocs = JSON.stringify(j.docs || []); } catch (e) {}
       if (j && (j.people || j.rem || j.ann || j.news)) D = {people: j.people || [], rem: j.rem || [], ann: j.ann || [], news: j.news};
       else if (D.people.length || D.rem.length || D.ann.length) { await save(); return; }
       if (j && j.acks) await applyAcks(j.acks);
@@ -572,6 +573,12 @@ async function applyAcks(ak) {
   if (ch) await save();
 }
 function greet() { const h = new Date().getHours(); return h < 5 ? "Noapte bună" : h < 12 ? "Bună dimineața" : h < 18 ? "Bună ziua" : "Bună seara"; }
+function docSec() {
+  let l = []; try { l = Object.values(JSON.parse(localStorage.crmDocs || "[]")); } catch (e) {}
+  l = l.filter(x => x && daysTo(x.e) <= Math.max(x.z || 0, 30)).sort((a, b) => a.e.localeCompare(b.e));
+  const h = s => String(s).replace(/[&<>]/g, c => "&#" + c.charCodeAt(0) + ";");
+  return l.length ? '<div class="sec">Documente</div>' + l.map(x => { const n = daysTo(x.e); return '<a class="card" style="display:block;color:inherit;text-decoration:none" href="/documente/"><b>📄 ' + h(x.n) + "</b><div>" + (n < 0 ? "expirat" : n === 0 ? "expiră azi" : "expiră în " + n + (n === 1 ? " zi" : " zile")) + "</div></a>"; }).join("") : "";
+}
 function azi() {
   const cur = monthKey(), td = new Date().getDate(), b = BR || {}; let h = hero();
   const due = []; D.rem.forEach(r => r.days.forEach(d => { if (d <= td && !(r.done[cur] || []).includes(d)) due.push({r, d}); })); due.sort((a, b) => a.d - b.d);
@@ -605,7 +612,7 @@ function render() {
   $("#nav").style.setProperty("--i", ["a", "p", "b", "r", "n"].indexOf(tab));
   $("#fab").style.display = tab === "n" ? "none" : "";
   let h = "";
-  if (tab === "a") { h = azi(); }
+  if (tab === "a") { h = azi() + docSec(); }
   else if (tab === "p") {
     h = [...D.people].sort((a, b) => a.name.localeCompare(b.name)).map(p => `<div class="card"><div class="av">${esc(ini(p.name))}</div>
       <div class="b"><b>${esc(p.name)}</b><small>${esc(p.rel)}${p.nt ? " · " + esc(p.nt) : ""}</small>${p.ph ? `<small><a href="tel:${esc(p.ph)}">${esc(p.ph)}</a></small>` : ""}</div>
