@@ -218,6 +218,13 @@ jobs:
                   ann_items.append((f"🗓 {an['text']} – scadent " + (f"de {-dd} zile" if dd < 0 else "azi"), f"ann_{aid}", "adone"))
               elif dd in (30, 7, 1):
                   ann_soon.append(f"🗓 {an['text']} – peste {dd} " + ("zi" if dd == 1 else "zile"))
+          for doc in ls(j.get("docs")):
+              try:
+                  dd = (d.date.fromisoformat(doc["e"]) - t).days
+              except (KeyError, TypeError, ValueError):
+                  continue
+              if dd <= int(doc.get("z") or 0) and dd >= -7:
+                  ann_soon.append(f"📄 {doc.get('n', 'Document')} – " + ("expirat" if dd < 0 else "expiră azi" if dd == 0 else f"expiră peste {dd} zile"))
           items = [(f"⏰ {a} (ziua {b})", f"{c}_{mk}_{b}", "done") for a, b, c in due] + ann_items
 
           if manual or now.hour == 8:
